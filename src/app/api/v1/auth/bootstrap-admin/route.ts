@@ -2,6 +2,7 @@ import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { RATE_LIMITS, rateLimit } from "@/lib/api/rate-limit";
 
 const setupStateKey = "initial-admin-bootstrap-state";
 const staleClaimAfterMs = 5 * 60 * 1000;
@@ -40,7 +41,10 @@ async function removePartialUser(email: string, userId?: string) {
   }
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  const ip = request.headers.get("cf-connecting-ip") ?? request.headers.get("x-real-ip") ?? request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+  const limit = rateLimit(`GET:${ip}:bootstrap-admin`, RATE_LIMITS.auth);
+  if (!limit.allowed) return Response.json({ error: { code: "RATE_LIMITED", message: "Too many requests. Please try again shortly." } }, { status: 429, headers: { "Cache-Control": "no-store" } });
   const [userCount, setupState] = await Promise.all([
     prisma.user.count(),
     prisma.appSetting.findUnique({ where: { key: setupStateKey } }),
@@ -59,6 +63,11 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const ip = request.headers.get("cf-connecting-ip") ?? request.headers.get("x-real-ip") ?? request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+  const limit = rateLimit(`POST:${ip}:bootstrap-admin`, RATE_LIMITS.auth);
+  if (!limit.allowed) return Response.json({ error: { code: "RATE_LIMITED", message: "Too many requests. Please try again shortly." } }, { status: 429, headers: { "Cache-Control": "no-store" } });
+  const contentLength = Number(request.headers.get("content-length") ?? 0);
+  if (contentLength > 10_000) return Response.json({ error: { code: "PAYLOAD_TOO_LARGE", message: "Request body is too large" } }, { status: 413, headers: { "Cache-Control": "no-store" } });
   let body: unknown;
   try {
     body = await request.json();

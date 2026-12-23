@@ -2,6 +2,15 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 ## Getting Started
 
+Configure `DATABASE_URL`, apply the Prisma schema, and initialize roles and permissions before creating the first admin:
+
+```bash
+npm run db:push
+npm run db:seed:rbac
+```
+
+`npm run db:seed` also initializes RBAC, but additionally inserts demonstration workforce data.
+
 First, run the development server:
 
 ```bash

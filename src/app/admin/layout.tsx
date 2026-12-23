@@ -1,25 +1,77 @@
+import { Suspense } from "react";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { Bell } from "lucide-react";
 import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { getUserPermissionSet, getUserRoles } from "@/lib/rbac";
 import { AdminNavigation } from "@/components/admin-navigation";
+import { Breadcrumbs, Topbar } from "@/components/admin-topbar";
+import { Toaster } from "@/components/toaster";
+import { Skeleton } from "@/components/ui/skeleton";
 
-export const instant = false;
-
-export default async function AdminLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+async function AdminShell({ children }: { children: React.ReactNode }) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session?.user) redirect("/login");
 
+  const userId = session.user.id;
+  const [permissions, roles, unread] = await Promise.all([
+    getUserPermissionSet(userId),
+    getUserRoles(userId),
+    prisma.notification.count({ where: { userId, readAt: null } }),
+  ]);
+
   return (
     <div className="min-h-screen bg-slate-100">
-      <AdminNavigation userName={session.user.name} userEmail={session.user.email} />
+      <AdminNavigation
+        userName={session.user.name}
+        userEmail={session.user.email}
+        roles={roles}
+        permissions={[...permissions]}
+      />
       <div className="lg:pl-64">
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-slate-200 bg-white pl-16 pr-4 sm:px-6">
-          <div><p className="text-sm font-semibold text-slate-900">Operations</p><p className="text-xs text-slate-500">Security Workforce Management</p></div>
-          <button aria-label="Notifications" className="grid size-9 place-items-center rounded-lg border border-slate-200 text-slate-600"><Bell className="size-4" /></button>
-        </header>
-        <main>{children}</main>
+        <Topbar userName={session.user.name} unreadNotifications={unread} />
+        <main className="px-4 py-6 sm:px-6 lg:px-8">
+          <Breadcrumbs />
+          <div className="mt-4">{children}</div>
+        </main>
+      </div>
+      <Toaster />
+    </div>
+  );
+}
+
+function ShellFallback() {
+  return (
+    <div className="min-h-screen bg-slate-100">
+      <div className="fixed inset-y-0 left-0 hidden w-64 border-r border-slate-800 bg-[#101828] lg:block">
+        <div className="space-y-3 p-6">
+          <Skeleton className="h-9 w-9 bg-slate-800" />
+          <Skeleton className="h-4 w-32 bg-slate-800" />
+        </div>
+      </div>
+      <div className="lg:pl-64">
+        <div className="flex h-16 items-center border-b border-slate-200 bg-white px-6">
+          <Skeleton className="h-4 w-48" />
+        </div>
+        <div className="p-6">
+          <Skeleton className="h-8 w-64" />
+          <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {Array.from({ length: 8 }).map((_, index) => (
+              <Skeleton key={index} className="h-28" />
+            ))}
+          </div>
+        </div>
       </div>
     </div>
+  );
+}
+
+export default function AdminLayout({
+  children,
+}: Readonly<{ children: React.ReactNode }>) {
+  return (
+    <Suspense fallback={<ShellFallback />}>
+      <AdminShell>{children}</AdminShell>
+    </Suspense>
   );
 }

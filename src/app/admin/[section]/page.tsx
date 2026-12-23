@@ -1,12 +1,14 @@
-import { notFound } from "next/navigation";
-import { ArrowLeft, Construction } from "lucide-react";
+import { Suspense } from "react";
+import { ArrowLeft, Database } from "lucide-react";
 import Link from "next/link";
+import { Skeleton } from "@/components/ui/skeleton";
+import { prisma } from "@/lib/prisma";
+import { auth } from "@/lib/auth";
+import { headers } from "next/headers";
+import { redirect, notFound } from "next/navigation";
+import { getUserPermissionSet, hasPermission } from "@/lib/rbac";
 
 const sections: Record<string, { title: string; description: string }> = {
-  employees: {
-    title: "Employees",
-    description: "Employee records, documents, and workforce status.",
-  },
   recruitment: {
     title: "Recruitment",
     description: "Applications, interviews, and recruitment progress.",
@@ -43,9 +45,55 @@ const sections: Record<string, { title: string; description: string }> = {
     title: "Settings",
     description: "Company profile and application configuration.",
   },
+  locations: { title: "Client locations", description: "Deployment sites and staffing requirements." },
+  contracts: { title: "Contracts", description: "Client service agreements and renewal dates." },
+  shifts: { title: "Shift management", description: "Configured duty shifts and coverage." },
+  leaves: { title: "Leave management", description: "Employee leave requests and approvals." },
+  billing: { title: "Client billing", description: "Invoices and billing status across clients." },
+  payments: { title: "Invoices & payments", description: "Payment collection and outstanding balances." },
+  incidents: { title: "Incidents & complaints", description: "Operational reports requiring follow up." },
+  announcements: { title: "Messages & announcements", description: "Workforce communications and notices." },
+  messages: { title: "Messages", description: "Workforce and site communications." },
+  notifications: { title: "Notifications", description: "Your recent system notifications." },
+  users: { title: "Users & permissions", description: "Administrative accounts and access roles." },
 };
 
-export default async function AdminSectionPage({
+const permissions: Record<string, string> = {
+  recruitment: "applications.read", clients: "clients.read", locations: "locations.read",
+  contracts: "contracts.read", assignments: "assignments.read", attendance: "attendance.read",
+  rosters: "rosters.read", shifts: "shifts.read", leaves: "leaves.read", payroll: "payroll.read",
+  billing: "invoices.read", payments: "payments.read", incidents: "incidents.read",
+  announcements: "announcements.read", messages: "messages.read", notifications: "notifications.read",
+  reports: "reports.read", users: "users.read", settings: "settings.read", documents: "files.read",
+};
+
+async function countFor(section: string) {
+  switch (section) {
+    case "recruitment": return prisma.application.count({ where: { deletedAt: null } });
+    case "clients": return prisma.client.count({ where: { deletedAt: null } });
+    case "locations": return prisma.clientLocation.count({ where: { deletedAt: null } });
+    case "contracts": return prisma.contract.count({ where: { deletedAt: null } });
+    case "assignments": return prisma.assignment.count({ where: { deletedAt: null } });
+    case "attendance": return prisma.attendance.count();
+    case "rosters": return prisma.dutyRoster.count();
+    case "shifts": return prisma.shift.count({ where: { deletedAt: null } });
+    case "leaves": return prisma.leaveRequest.count();
+    case "payroll": return prisma.payroll.count();
+    case "billing": return prisma.invoice.count({ where: { deletedAt: null } });
+    case "payments": return prisma.payment.count();
+    case "incidents": return prisma.incident.count();
+    case "announcements": return prisma.announcement.count();
+    case "messages": return prisma.message.count();
+    case "notifications": return prisma.notification.count();
+    case "users": return prisma.user.count();
+    case "documents": return prisma.fileUpload.count({ where: { deletedAt: null } });
+    case "settings": return prisma.appSetting.count();
+    case "reports": return prisma.auditLog.count();
+    default: return 0;
+  }
+}
+
+async function AdminSectionContent({
   params,
 }: {
   params: Promise<{ section: string }>;
@@ -53,6 +101,11 @@ export default async function AdminSectionPage({
   const { section } = await params;
   const page = sections[section];
   if (!page) notFound();
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session?.user) redirect("/login");
+  const permissionSet = await getUserPermissionSet(session.user.id);
+  if (!hasPermission(permissionSet, permissions[section] ?? "employees.read")) notFound();
+  const total = await countFor(section);
 
   return (
     <div className="p-6">
@@ -62,17 +115,44 @@ export default async function AdminSectionPage({
       </Link>
       <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="flex size-11 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
-          <Construction className="size-5" />
+          <Database className="size-5" />
         </div>
         <h1 className="mt-4 text-2xl font-semibold text-slate-950">{page.title}</h1>
         <p className="mt-2 max-w-2xl text-sm text-slate-600">{page.description}</p>
-        <div className="mt-6 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-4">
-          <p className="text-sm font-medium text-slate-800">This section is not implemented yet.</p>
-          <p className="mt-1 text-sm text-slate-500">
-            It will appear here when its database-backed workflow is added.
-          </p>
+        <div className="mt-6 rounded-lg border border-slate-200 bg-slate-50 p-4">
+          <p className="text-sm font-medium text-slate-800">{total.toLocaleString()} records in this area</p>
+          <p className="mt-1 text-sm text-slate-500">This count is loaded from the live database. Use the API to access and update records with your assigned permissions.</p>
         </div>
       </section>
     </div>
+  );
+}
+
+function AdminSectionFallback() {
+  return (
+    <div className="p-6">
+      <Skeleton className="mb-5 h-5 w-24" />
+      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <Skeleton className="size-11 rounded-xl" />
+        <Skeleton className="mt-4 h-8 w-48" />
+        <Skeleton className="mt-2 h-4 max-w-2xl" />
+        <div className="mt-6 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-4">
+          <Skeleton className="h-4 w-56" />
+          <Skeleton className="mt-2 h-4 w-80 max-w-full" />
+        </div>
+      </section>
+    </div>
+  );
+}
+
+export default function AdminSectionPage({
+  params,
+}: {
+  params: Promise<{ section: string }>;
+}) {
+  return (
+    <Suspense fallback={<AdminSectionFallback />}>
+      <AdminSectionContent params={params} />
+    </Suspense>
   );
 }

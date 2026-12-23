@@ -1,41 +1,112 @@
 "use client";
 
-import { useState } from "react";
+import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BarChart3,
+  BellRing,
   BriefcaseBusiness,
   Building2,
+  CalendarClock,
   CalendarDays,
   ClipboardCheck,
-  FileText,
+  FileWarning,
   LayoutDashboard,
-  Menu,
+  LogOut,
+  Megaphone,
+  MessageSquare,
+  ReceiptIndianRupee,
+  ScrollText,
   Settings,
   ShieldCheck,
-  UserCog,
   Users,
   WalletCards,
+  Wallet,
+  MapPinned,
+  UserCog,
+  Menu,
   X,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { LogoutButton } from "@/components/logout-button";
 
-const navigation = [
-  { label: "Dashboard", href: "/admin", icon: LayoutDashboard },
-  { label: "Employees", href: "/admin/employees", icon: Users },
-  { label: "Recruitment", href: "/admin/recruitment", icon: BriefcaseBusiness },
-  { label: "Clients", href: "/admin/clients", icon: Building2 },
-  { label: "Assignments", href: "/admin/assignments", icon: ClipboardCheck },
-  { label: "Attendance", href: "/admin/attendance", icon: ClipboardCheck },
-  { label: "Duty Roster", href: "/admin/rosters", icon: CalendarDays },
-  { label: "Payroll", href: "/admin/payroll", icon: WalletCards },
-  { label: "Reports", href: "/admin/reports", icon: BarChart3 },
-  { label: "Documents", href: "/admin/documents", icon: FileText },
-  { label: "Settings", href: "/admin/settings", icon: Settings },
+export type NavigationItem = {
+  label: string;
+  href: string;
+  icon: LucideIcon;
+  permission: string;
+};
+
+export type NavigationGroup = {
+  label: string;
+  items: NavigationItem[];
+};
+
+export const NAVIGATION_GROUPS: NavigationGroup[] = [
+  {
+    label: "Overview",
+    items: [
+      { label: "Dashboard", href: "/admin", icon: LayoutDashboard, permission: "dashboard.read" },
+      { label: "Reports", href: "/admin/reports", icon: BarChart3, permission: "reports.read" },
+    ],
+  },
+  {
+    label: "Clients",
+    items: [
+      { label: "Clients", href: "/admin/clients", icon: Building2, permission: "clients.read" },
+      { label: "Locations", href: "/admin/locations", icon: MapPinned, permission: "locations.read" },
+      { label: "Contracts", href: "/admin/contracts", icon: ScrollText, permission: "contracts.read" },
+    ],
+  },
+  {
+    label: "Workforce",
+    items: [
+      { label: "Security Personnel", href: "/admin/employees", icon: Users, permission: "employees.read" },
+      { label: "Recruitment", href: "/admin/recruitment", icon: BriefcaseBusiness, permission: "applications.read" },
+      { label: "Assignments", href: "/admin/assignments", icon: ClipboardCheck, permission: "assignments.read" },
+      { label: "Shifts", href: "/admin/shifts", icon: CalendarClock, permission: "shifts.read" },
+      { label: "Duty Roster", href: "/admin/rosters", icon: CalendarDays, permission: "rosters.read" },
+      { label: "Attendance", href: "/admin/attendance", icon: ClipboardCheck, permission: "attendance.read" },
+      { label: "Leave", href: "/admin/leaves", icon: CalendarClock, permission: "leaves.read" },
+    ],
+  },
+  {
+    label: "Finance",
+    items: [
+      { label: "Payroll", href: "/admin/payroll", icon: WalletCards, permission: "payroll.read" },
+      { label: "Client Billing", href: "/admin/billing", icon: ReceiptIndianRupee, permission: "invoices.read" },
+      { label: "Payments", href: "/admin/payments", icon: Wallet, permission: "payments.read" },
+    ],
+  },
+  {
+    label: "Engagement",
+    items: [
+      { label: "Incidents", href: "/admin/incidents", icon: FileWarning, permission: "incidents.read" },
+      { label: "Announcements", href: "/admin/announcements", icon: Megaphone, permission: "announcements.read" },
+      { label: "Messages", href: "/admin/messages", icon: MessageSquare, permission: "messages.read" },
+      { label: "Notifications", href: "/admin/notifications", icon: BellRing, permission: "notifications.read" },
+    ],
+  },
+  {
+    label: "System",
+    items: [
+      { label: "Users & Roles", href: "/admin/users", icon: UserCog, permission: "users.read" },
+      { label: "Settings", href: "/admin/settings", icon: Settings, permission: "settings.read" },
+    ],
+  },
 ];
 
-function AccountDetails({ name, email }: { name: string; email: string }) {
+function AccountCard({
+  name,
+  email,
+  roles,
+}: {
+  name: string;
+  email: string;
+  roles: string[];
+}) {
   const initials = name.trim().slice(0, 2).toUpperCase() || "AD";
 
   return (
@@ -44,46 +115,82 @@ function AccountDetails({ name, email }: { name: string; email: string }) {
         {initials}
       </div>
       <div className="min-w-0">
-        <p className="truncate text-sm font-medium text-white">{name || "Admin"}</p>
+        <p className="truncate text-sm font-medium text-white">{name || "Administrator"}</p>
         <p className="truncate text-xs text-slate-400">{email}</p>
-        <div className="mt-1 flex items-center gap-1 text-[11px] text-slate-500">
-          <UserCog className="size-3" />
-          Administrator
-        </div>
+        <p className="mt-1 truncate text-[11px] text-slate-500">{roles.join(", ") || "No role"}</p>
       </div>
     </div>
   );
 }
 
-export function AdminNavigation({ userName, userEmail }: { userName: string; userEmail: string }) {
+function NavigationLinks({
+  permissions,
+  onNavigate,
+}: {
+  permissions: string[];
+  onNavigate?: () => void;
+}) {
   const pathname = usePathname();
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const granted = new Set(permissions);
 
-  function links(onNavigate?: () => void) {
-    return navigation.map((item) => {
-      const active =
-        item.href === "/admin"
-          ? pathname === item.href
-          : pathname.startsWith(item.href);
+  const can = (permission: string) =>
+    granted.has("*") || granted.has(permission);
 
-      return (
-        <Link
-          key={item.href}
-          href={item.href}
-          onClick={onNavigate}
-          aria-current={active ? "page" : undefined}
-          className={`flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium transition ${
-            active
-              ? "bg-blue-600 text-white"
-              : "text-slate-300 hover:bg-slate-800 hover:text-white"
-          }`}
-        >
-          <item.icon className="size-4" />
-          {item.label}
-        </Link>
-      );
-    });
-  }
+  return (
+    <nav aria-label="Main navigation" className="min-h-0 flex-1 space-y-5 overflow-y-auto px-3 py-5">
+      {NAVIGATION_GROUPS.map((group) => {
+        const visible = group.items.filter((item) => can(item.permission));
+        if (visible.length === 0) return null;
+
+        return (
+          <div key={group.label}>
+            <p className="px-3 pb-2 text-[10px] font-semibold tracking-[0.14em] text-slate-500 uppercase">
+              {group.label}
+            </p>
+            <div className="space-y-0.5">
+              {visible.map((item) => {
+                const active =
+                  item.href === "/admin"
+                    ? pathname === "/admin"
+                    : pathname.startsWith(item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={onNavigate}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium transition",
+                      active
+                        ? "bg-blue-600 text-white"
+                        : "text-slate-300 hover:bg-slate-800 hover:text-white",
+                    )}
+                  >
+                    <item.icon className="size-4 shrink-0" />
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
+    </nav>
+  );
+}
+
+export function AdminNavigation({
+  userName,
+  userEmail,
+  roles,
+  permissions,
+}: {
+  userName: string;
+  userEmail: string;
+  roles: string[];
+  permissions: string[];
+}) {
+  const [mobileOpen, setMobileOpen] = React.useState(false);
 
   return (
     <>
@@ -97,10 +204,8 @@ export function AdminNavigation({ userName, userEmail }: { userName: string; use
             <p className="text-xs text-slate-500">Workforce Admin</p>
           </div>
         </div>
-        <AccountDetails name={userName} email={userEmail} />
-        <nav aria-label="Main navigation" className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 py-5">
-          {links()}
-        </nav>
+        <AccountCard name={userName} email={userEmail} roles={roles} />
+        <NavigationLinks permissions={permissions} />
         <div className="mt-auto border-t border-slate-800 p-3">
           <LogoutButton />
         </div>
@@ -116,7 +221,7 @@ export function AdminNavigation({ userName, userEmail }: { userName: string; use
         {mobileOpen ? <X className="size-5" /> : <Menu className="size-5" />}
       </button>
 
-      {mobileOpen && (
+      {mobileOpen ? (
         <>
           <button
             type="button"
@@ -134,16 +239,14 @@ export function AdminNavigation({ userName, userEmail }: { userName: string; use
                 <p className="text-xs text-slate-500">Workforce Admin</p>
               </div>
             </div>
-            <AccountDetails name={userName} email={userEmail} />
-            <nav aria-label="Main navigation" className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 py-5">
-              {links(() => setMobileOpen(false))}
-            </nav>
+            <AccountCard name={userName} email={userEmail} roles={roles} />
+            <NavigationLinks permissions={permissions} onNavigate={() => setMobileOpen(false)} />
             <div className="mt-auto border-t border-slate-800 p-3">
               <LogoutButton />
             </div>
           </aside>
         </>
-      )}
+      ) : null}
     </>
   );
 }
