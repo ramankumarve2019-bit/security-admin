@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ShieldCheck } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
@@ -80,6 +81,12 @@ export default function LoginPage() {
             className="mt-7 h-11 w-full rounded-lg bg-[#1c64f2] text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60">
             {loading ? "Signing in..." : "Sign in"}
           </button>
+          <p className="mt-5 text-center text-sm text-slate-500">
+            First time setting up?{" "}
+            <Link href="/register-admin" className="font-medium text-blue-700 hover:text-blue-800">
+              Create the initial Admin
+            </Link>
+          </p>
         </form>
       </section>
     </main>

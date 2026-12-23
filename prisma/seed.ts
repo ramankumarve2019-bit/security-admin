@@ -90,37 +90,43 @@ const rolePermissions: Record<string, string[]> = {
 };
 
 async function main() {
-  for (const key of permissionKeys) {
-    await prisma.permission.upsert({
-      where: { key },
-      create: { key, description: key === "*" ? "Full system access" : `Permission: ${key}` },
-      update: {},
+  await prisma.permission.createMany({
+    data: permissionKeys.map((key) => ({
+      key,
+      description: key === "*" ? "Full system access" : `Permission: ${key}`,
+    })),
+    skipDuplicates: true,
+  });
+
+  for (const roleName of Object.keys(rolePermissions)) {
+    await prisma.role.createMany({
+      data: [{ name: roleName, description: `${roleName} system role` }],
+      skipDuplicates: true,
     });
   }
 
-  for (const [roleName, permissions] of Object.entries(rolePermissions)) {
-    const role = await prisma.role.upsert({
-      where: { name: roleName },
-      create: { name: roleName, description: `${roleName} system role` },
-      update: { description: `${roleName} system role` },
-    });
+  const [roles, permissions] = await Promise.all([
+    prisma.role.findMany({
+      where: { name: { in: Object.keys(rolePermissions) } },
+    }),
+    prisma.permission.findMany({
+      where: { key: { in: permissionKeys } },
+    }),
+  ]);
 
-    for (const permissionKey of permissions) {
-      const permission = await prisma.permission.findUniqueOrThrow({
-        where: { key: permissionKey },
-      });
-      await prisma.rolePermission.upsert({
-        where: {
-          roleId_permissionId: {
-            roleId: role.id,
-            permissionId: permission.id,
-          },
-        },
-        create: { roleId: role.id, permissionId: permission.id },
-        update: {},
-      });
-    }
-  }
+  const roleIds = new Map(roles.map((role) => [role.name, role.id]));
+  const permissionIds = new Map(permissions.map((permission) => [permission.key, permission.id]));
+
+  await prisma.rolePermission.createMany({
+    data: Object.entries(rolePermissions).flatMap(([roleName, keys]) =>
+      keys.flatMap((key) => {
+        const roleId = roleIds.get(roleName);
+        const permissionId = permissionIds.get(key);
+        return roleId && permissionId ? [{ roleId, permissionId }] : [];
+      }),
+    ),
+    skipDuplicates: true,
+  });
 
   await prisma.companyProfile.upsert({
     where: { id: "00000000-0000-0000-0000-000000000001" },
