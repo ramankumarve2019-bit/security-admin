@@ -24,3 +24,10 @@ export const PATCH = apiRoute({ permission: "clients.update", body: schema, audi
   if (!exists) throw ApiError.notFound("Client not found");
   return prisma.client.update({ where: { id }, data: { ...data, ...(data.email !== undefined ? { email: data.email || null } : {}) } });
 });
+
+export const DELETE = apiRoute({ permission: "clients.update", audit: { action: "CLIENT_DELETED", entityType: "Client", summary: "Archived a client company" } }, async ({ params }) => {
+  const { id } = params as { id: string };
+  const client = await prisma.client.findFirst({ where: { id, deletedAt: null }, select: { id: true } });
+  if (!client) throw ApiError.notFound("Client not found");
+  return prisma.client.update({ where: { id }, data: { deletedAt: new Date(), status: "INACTIVE" }, select: { id: true, deletedAt: true } });
+});

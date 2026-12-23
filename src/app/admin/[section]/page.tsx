@@ -7,6 +7,8 @@ import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { redirect, notFound } from "next/navigation";
 import { getUserPermissionSet, hasPermission } from "@/lib/rbac";
+import { AdminRecruitment } from "@/components/admin-recruitment";
+import { AdminClientWorkspace } from "@/components/admin-client-workspace";
 
 const sections: Record<string, { title: string; description: string }> = {
   recruitment: {
@@ -106,6 +108,24 @@ async function AdminSectionContent({
   const permissionSet = await getUserPermissionSet(session.user.id);
   if (!hasPermission(permissionSet, permissions[section] ?? "employees.read")) notFound();
   const total = await countFor(section);
+
+  if (section === "recruitment") {
+    return <AdminRecruitment />;
+  }
+
+  if (["clients", "locations", "contracts"].includes(section)) {
+    const available = {
+      clients: hasPermission(permissionSet, "clients.read"),
+      locations: hasPermission(permissionSet, "locations.read"),
+      contracts: hasPermission(permissionSet, "contracts.read"),
+    };
+    const [clients, locations, contracts] = await Promise.all([
+      available.clients ? prisma.client.findMany({ where: { deletedAt: null }, orderBy: { companyName: "asc" }, include: { _count: { select: { locations: { where: { deletedAt: null } }, contracts: { where: { deletedAt: null } }, assignments: { where: { deletedAt: null } } } } } }) : [],
+      available.locations ? prisma.clientLocation.findMany({ where: { deletedAt: null }, orderBy: [{ client: { companyName: "asc" } }, { name: "asc" }], include: { client: { select: { id: true, companyName: true } }, _count: { select: { assignments: { where: { status: "ACTIVE", deletedAt: null } } } } } }) : [],
+      available.contracts ? prisma.contract.findMany({ where: { deletedAt: null }, orderBy: { endDate: "asc" }, include: { client: { select: { id: true, companyName: true } }, location: { select: { name: true } } } }) : [],
+    ]);
+    return <AdminClientWorkspace section={section} clients={clients} locations={locations} contracts={contracts} available={available} canCreateClient={hasPermission(permissionSet, "clients.create")} canUpdateClient={hasPermission(permissionSet, "clients.update")} canUpdateContract={hasPermission(permissionSet, "contracts.update")} />;
+  }
 
   return (
     <div className="p-6">
