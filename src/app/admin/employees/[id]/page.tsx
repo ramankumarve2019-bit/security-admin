@@ -10,6 +10,7 @@ import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { getUserPermissionSet, hasPermission } from "@/lib/rbac";
 import { Skeleton } from "@/components/ui/skeleton";
+import { getEmployeeClientNames } from "@/lib/employee-client-link";
 
 async function EmployeeDetailContent({ params }: { params: Promise<{ id: string }> }) {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -31,6 +32,7 @@ async function EmployeeDetailContent({ params }: { params: Promise<{ id: string 
     },
   });
   if (!employee) notFound();
+  const clientName = (await getEmployeeClientNames([employee.id])).get(employee.id);
 
   return (
     <div>
@@ -53,6 +55,7 @@ async function EmployeeDetailContent({ params }: { params: Promise<{ id: string 
             <Detail label="Gender" value={employee.gender ?? "-"} />
             <Detail label="Joining date" value={employee.joiningDate ? formatDate(employee.joiningDate) : "-"} />
             <Detail label="Employment type" value={employee.employmentType.replaceAll("_", " ")} />
+            <Detail label="Client company" value={clientName ?? "Not linked"} />
             <Detail label="Experience" value={`${employee.experienceYears ?? 0} years`} />
             <Detail label="Location" value={[employee.city, employee.state, employee.pinCode].filter(Boolean).join(", ") || "-"} />
             <Detail label="Address" value={employee.address ?? "-"} wide />

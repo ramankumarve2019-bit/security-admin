@@ -11,6 +11,7 @@ import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { getUserPermissionSet, hasPermission } from "@/lib/rbac";
 import { Skeleton } from "@/components/ui/skeleton";
+import { getEmployeeClientNames } from "@/lib/employee-client-link";
 
 async function EmployeesPageContent({
   searchParams,
@@ -53,6 +54,7 @@ async function EmployeesPageContent({
     skip: (currentPage - 1) * pageSize,
     take: pageSize,
   });
+  const clientNames = await getEmployeeClientNames(employees.map(employee => employee.id));
   const firstRecord = total === 0 ? 0 : (currentPage - 1) * pageSize + 1;
   const lastRecord = Math.min(currentPage * pageSize, total);
   const pageHref = (nextPage: number) => {
@@ -121,6 +123,7 @@ async function EmployeesPageContent({
               <tr>
                 <th className="px-4 py-3 font-semibold">Employee</th>
                 <th className="px-4 py-3 font-semibold">Designation</th>
+                <th className="px-4 py-3 font-semibold">Client</th>
                 <th className="px-4 py-3 font-semibold">Mobile</th>
                 <th className="px-4 py-3 font-semibold">Joining date</th>
                 <th className="px-4 py-3 font-semibold">Status</th>
@@ -129,7 +132,7 @@ async function EmployeesPageContent({
             <tbody className="divide-y divide-slate-200">
               {employees.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-10 text-center text-slate-500">No personnel found.</td>
+                  <td colSpan={6} className="px-4 py-10 text-center text-slate-500">No personnel found.</td>
                 </tr>
               ) : (
                 employees.map((employee) => (
@@ -141,6 +144,7 @@ async function EmployeesPageContent({
                       <p className="mt-0.5 text-xs text-slate-500">{employee.employeeCode}</p>
                     </td>
                     <td className="px-4 py-3 text-slate-700">{employee.designation}</td>
+                    <td className="px-4 py-3 text-slate-700">{clientNames.get(employee.id) ?? "—"}</td>
                     <td className="px-4 py-3 text-slate-700">{employee.mobileNumber}</td>
                     <td className="px-4 py-3 text-slate-700">{employee.joiningDate ? formatDate(employee.joiningDate) : "-"}</td>
                     <td className="px-4 py-3"><StatusBadge status={employee.status} /></td>

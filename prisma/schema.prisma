@@ -636,6 +636,7 @@ model Employee {
   employmentType EmploymentType   @default(FULL_TIME)
   experienceYears Decimal?        @db.Decimal(4,1)
   designation    String
+  clientId       String?
   status         EmploymentStatus @default(ACTIVE)
   photoFileId    String?
   applicationId  String?          @unique
@@ -645,6 +646,7 @@ model Employee {
   deletedAt      DateTime?
 
   application        Application?       @relation("ConvertedEmployee", fields: [applicationId], references: [id], onDelete: SetNull)
+  client             Client?            @relation(fields: [clientId], references: [id], onDelete: SetNull)
   emergencyContacts  EmergencyContact[]
   documents          EmployeeDocument[]
   assignments        Assignment[]       @relation("EmployeeAssignments")
@@ -670,6 +672,7 @@ model Employee {
   @@index([fullName])
   @@index([mobileNumber])
   @@index([designation])
+  @@index([clientId])
   @@index([joiningDate])
 }
 
@@ -830,6 +833,7 @@ model Client {
   contacts     ClientContact[]
   locations    ClientLocation[]
   contracts    Contract[]
+  employees    Employee[]
   assignments  Assignment[]
   serviceRates ServiceRate[]
   incidents    Incident[]

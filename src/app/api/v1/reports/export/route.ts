@@ -4,6 +4,7 @@ import { apiRoute } from "@/lib/api/handler";
 import { hasPermission } from "@/lib/rbac";
 import { ApiError } from "@/lib/api/response";
 import { parseDate } from "@/lib/validators";
+import { getEmployeeClientNames } from "@/lib/employee-client-link";
 
 const querySchema = z.object({ type: z.enum(["employees", "recruitment", "clients", "deployment", "attendance", "leaves", "payroll", "billing", "payments", "incidents"]), from: z.string().date().optional(), to: z.string().date().optional(), clientId: z.string().uuid().optional(), locationId: z.string().uuid().optional() });
 function csvCell(value: unknown) {
@@ -24,9 +25,10 @@ export const GET = apiRoute({ permission: "reports.export", query: querySchema }
   let rows: unknown[][];
   switch (q.type) {
     case "employees": {
-      headers = ["Employee ID", "Name", "Designation", "Mobile", "Email", "Status", "Joining date"];
+      headers = ["Employee ID", "Name", "Designation", "Client company", "Mobile", "Email", "Status", "Joining date"];
       const data = await prisma.employee.findMany({ where: { deletedAt: null, ...(window ? { joiningDate: window } : {}) }, take: 10000, orderBy: { joiningDate: "desc" } });
-      rows = data.map((x) => [x.employeeCode, x.fullName, x.designation, x.mobileNumber, x.email, x.status, x.joiningDate]); break;
+      const clientNames = await getEmployeeClientNames(data.map(employee => employee.id));
+      rows = data.map((x) => [x.employeeCode, x.fullName, x.designation, clientNames.get(x.id), x.mobileNumber, x.email, x.status, x.joiningDate]); break;
     }
     case "recruitment": {
       headers = ["Application number", "Name", "Designation", "Mobile", "Source", "Status", "Submitted"];

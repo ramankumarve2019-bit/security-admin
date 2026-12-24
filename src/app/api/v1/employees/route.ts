@@ -1,8 +1,10 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { apiRoute } from "@/lib/api/handler";
+import { ApiError } from "@/lib/api/response";
 import { listQuerySchema, dateStringSchema, optionalPhoneSchema, emailSchema, pinCodeSchema, decimalSchema, parseDate } from "@/lib/validators";
 import { paginationMeta } from "@/lib/api/pagination";
+import { getEmployeeClientNames } from "@/lib/employee-client-link";
 
 const employeeBodySchema = z.object({
   employeeCode: z.string().trim().min(3).max(30).optional(),
@@ -21,6 +23,7 @@ const employeeBodySchema = z.object({
   employmentType: z.enum(["FULL_TIME", "PART_TIME", "CONTRACT", "TEMPORARY", "INTERN"]),
   experienceYears: decimalSchema.optional(),
   designation: z.string().trim().min(2).max(100),
+  clientId: z.string().uuid().optional().or(z.literal("")),
   status: z.enum(["ACTIVE", "INACTIVE", "SUSPENDED", "RESIGNED", "TERMINATED", "RETIRED"]).optional(),
   notes: z.string().trim().max(1000).optional().or(z.literal("")),
 });
@@ -64,9 +67,10 @@ export const GET = apiRoute(
         },
       }),
     ]);
+    const clientNames = await getEmployeeClientNames(employees.map(employee => employee.id));
 
     return {
-      items: employees,
+      items: employees.map(employee => ({ ...employee, client: clientNames.has(employee.id) ? { companyName: clientNames.get(employee.id) } : null })),
       pagination: paginationMeta(total, query.page, query.pageSize),
     };
   },
@@ -85,6 +89,9 @@ export const POST = apiRoute(
   },
   async (ctx) => {
     const input = ctx.body as z.infer<typeof employeeBodySchema>;
+    if (input.clientId && !await prisma.client.findFirst({ where: { id: input.clientId, deletedAt: null, status: "ACTIVE" }, select: { id: true } })) {
+      throw ApiError.badRequest("Selected client does not exist or is inactive");
+    }
     return prisma.$transaction(async (tx) => {
       let employeeCode = input.employeeCode?.toUpperCase();
       if (!employeeCode) {
@@ -97,7 +104,7 @@ export const POST = apiRoute(
         employeeCode = `SEC-${String(latestNumber + 1).padStart(4, "0")}`;
       }
 
-      return tx.employee.create({
+      const employee = await tx.employee.create({
         data: {
           employeeCode,
           fullName: input.fullName,
@@ -120,6 +127,10 @@ export const POST = apiRoute(
         },
         include: { emergencyContacts: true, documents: true },
       });
+      if (input.clientId) {
+        await tx.$executeRaw`UPDATE "Employee" SET "clientId" = ${input.clientId} WHERE "id" = ${employee.id}`;
+      }
+      return employee;
     });
   },
 );
