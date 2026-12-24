@@ -35,7 +35,7 @@ export default function LoginPage() {
     <main className="grid min-h-screen lg:grid-cols-[1.15fr_.85fr]">
       <section className="hidden flex-col justify-between bg-[#101828] p-12 text-white lg:flex">
         <div className="flex items-center gap-3">
-          <div className="grid size-10 place-items-center rounded-xl bg-[#1c64f2]">
+          <div className="grid size-10 place-items-center rounded-xl bg-[var(--brand)]">
             <ShieldCheck className="size-6" />
           </div>
           <div>
@@ -53,7 +53,7 @@ export default function LoginPage() {
       <section className="flex items-center justify-center bg-white px-6">
         <form onSubmit={handleSubmit} className="w-full max-w-sm">
           <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <div className="grid size-10 place-items-center rounded-xl bg-[#1c64f2] text-white">
+            <div className="grid size-10 place-items-center rounded-xl bg-[var(--brand)] text-white">
               <ShieldCheck className="size-6" />
             </div>
             <p className="font-semibold text-slate-900">Sentinel Workforce</p>
@@ -78,7 +78,7 @@ export default function LoginPage() {
             placeholder="Enter your password" />
 
           <button type="submit" disabled={loading}
-            className="mt-7 h-11 w-full rounded-lg bg-[#1c64f2] text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60">
+            className="mt-7 h-11 w-full rounded-lg bg-[var(--brand)] text-sm font-semibold text-white transition hover:bg-[var(--brand-strong)] disabled:cursor-not-allowed disabled:opacity-60">
             {loading ? "Signing in..." : "Sign in"}
           </button>
           <p className="mt-5 text-center text-sm text-slate-500">

@@ -9,9 +9,11 @@ import { cn } from "@/lib/utils";
 export function LogoutButton({
   variant = "sidebar",
   className,
+  collapsed = false,
 }: {
   variant?: "sidebar" | "menu";
   className?: string;
+  collapsed?: boolean;
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -63,15 +65,17 @@ export function LogoutButton({
         type="button"
         onClick={handleLogout}
         disabled={loading}
-        className="flex h-10 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium text-slate-300 transition hover:bg-slate-800 hover:text-white disabled:opacity-60"
+        aria-label={collapsed ? "Sign out" : undefined}
+        title={collapsed ? "Sign out" : undefined}
+        className={cn("flex h-10 w-full items-center gap-3 rounded-lg text-sm font-medium text-[#cbd5e1] transition hover:bg-[#1f2937] hover:text-white disabled:opacity-60", collapsed ? "justify-center px-2" : "px-3")}
       >
         <LogOut className="size-4" />
-        <span>{loading ? "Signing out..." : "Sign out"}</span>
+        <span className={collapsed ? "sr-only" : undefined}>{loading ? "Signing out..." : "Sign out"}</span>
       </button>
       {error && (
         <p
           role="alert"
-          className="absolute bottom-full left-0 z-30 mb-2 w-56 rounded-lg border border-red-200 bg-white p-3 text-xs text-red-700 shadow-lg"
+          className={cn("absolute bottom-full z-30 mb-2 w-56 rounded-lg border border-red-200 bg-white p-3 text-xs text-red-700 shadow-lg", collapsed ? "left-full ml-2" : "left-0")}
         >
           {error}
         </p>

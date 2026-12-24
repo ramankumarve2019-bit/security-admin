@@ -28,7 +28,7 @@ export function TableBody({
   className,
   ...props
 }: React.HTMLAttributes<HTMLTableSectionElement>) {
-  return <tbody className={cn("divide-y divide-slate-100", className)} {...props} />;
+  return <tbody className={cn("divide-y divide-slate-200", className)} {...props} />;
 }
 
 export function TableRow({
@@ -47,7 +47,7 @@ export function TableHead({
   return (
     <th
       className={cn(
-        "whitespace-nowrap px-4 py-3 text-left align-middle text-xs font-semibold tracking-wide text-slate-500 uppercase",
+        "whitespace-nowrap px-4 py-[var(--table-cell-y)] text-left align-middle text-xs font-semibold tracking-wide text-slate-500 uppercase",
         className,
       )}
       {...props}
@@ -60,7 +60,13 @@ export function TableCell({
   ...props
 }: React.TdHTMLAttributes<HTMLTableCellElement>) {
   return (
-    <td className={cn("px-4 py-3 align-middle text-slate-700", className)} {...props} />
+    <td
+      className={cn(
+        "px-4 py-[var(--table-cell-y)] align-middle text-slate-700",
+        className,
+      )}
+      {...props}
+    />
   );
 }
 

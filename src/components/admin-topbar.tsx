@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, ChevronRight, UserCircle } from "lucide-react";
+import { Bell, ChevronRight, Settings, UserCircle } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { LogoutButton } from "@/components/logout-button";
+import { usePreferences } from "@/components/preferences-provider";
 
 const LABELS: Record<string, string> = {
   admin: "Dashboard",
@@ -38,8 +39,9 @@ const LABELS: Record<string, string> = {
   messages: "Messages",
   notifications: "Notifications",
   reports: "Reports",
-  users: "Users & Roles",
-  roles: "Roles & Permissions",
+  users: "Back-office Users",
+  roles: "Roles",
+  permissions: "Permissions",
   settings: "System Settings",
   profile: "My Profile",
 };
@@ -82,6 +84,8 @@ export function Topbar({
   userName: string;
   unreadNotifications: number;
 }) {
+  const { preferences } = usePreferences();
+
   return (
     <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-slate-200 bg-white/95 pl-16 pr-4 backdrop-blur sm:px-6">
       <div className="hidden min-w-0 sm:block">
@@ -90,7 +94,7 @@ export function Topbar({
       </div>
 
       <div className="flex items-center gap-2">
-        <Button
+        {preferences.showNotifications ? <Button
           asChild
           variant="ghost"
           size="icon"
@@ -99,13 +103,13 @@ export function Topbar({
         >
           <Link href="/admin/notifications">
             <Bell className="size-4" />
-            {unreadNotifications > 0 ? (
+            {preferences.showNotificationBadge && unreadNotifications > 0 ? (
               <span className="absolute -top-0.5 -right-0.5 grid min-w-4 place-items-center rounded-full bg-red-500 px-1 text-[10px] font-semibold text-white">
                 {unreadNotifications > 99 ? "99+" : unreadNotifications}
               </span>
             ) : null}
           </Link>
-        </Button>
+        </Button> : null}
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -125,6 +129,12 @@ export function Topbar({
               <Link href="/admin/profile">
                 <UserCircle className="size-4" />
                 My profile
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link href="/admin/settings">
+                <Settings className="size-4" />
+                Settings
               </Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator />

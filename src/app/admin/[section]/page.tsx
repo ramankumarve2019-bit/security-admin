@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { ArrowLeft, Database } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { Skeleton } from "@/components/ui/skeleton";
 import { prisma } from "@/lib/prisma";
@@ -9,6 +9,9 @@ import { redirect, notFound } from "next/navigation";
 import { getUserPermissionSet, hasPermission } from "@/lib/rbac";
 import { AdminRecruitment } from "@/components/admin-recruitment";
 import { AdminClientWorkspace } from "@/components/admin-client-workspace";
+import { AdminWorkforce } from "@/components/admin-workforce";
+import { AdminEngagementWorkspace } from "@/components/admin-engagement-workspace";
+import { AdminAccessWorkspace } from "@/components/admin-access-workspace";
 
 const sections: Record<string, { title: string; description: string }> = {
   recruitment: {
@@ -43,10 +46,6 @@ const sections: Record<string, { title: string; description: string }> = {
     title: "Documents",
     description: "Workforce and company document records.",
   },
-  settings: {
-    title: "Settings",
-    description: "Company profile and application configuration.",
-  },
   locations: { title: "Client locations", description: "Deployment sites and staffing requirements." },
   contracts: { title: "Contracts", description: "Client service agreements and renewal dates." },
   shifts: { title: "Shift management", description: "Configured duty shifts and coverage." },
@@ -57,7 +56,9 @@ const sections: Record<string, { title: string; description: string }> = {
   announcements: { title: "Messages & announcements", description: "Workforce communications and notices." },
   messages: { title: "Messages", description: "Workforce and site communications." },
   notifications: { title: "Notifications", description: "Your recent system notifications." },
-  users: { title: "Users & permissions", description: "Administrative accounts and access roles." },
+  users: { title: "Back-office users", description: "Admin accounts that sign in to the back office and receive access through assigned roles." },
+  roles: { title: "Roles", description: "Role groups that bundle permissions for back-office users." },
+  permissions: { title: "Permissions", description: "Individual actions that control access to each admin area." },
 };
 
 const permissions: Record<string, string> = {
@@ -66,7 +67,7 @@ const permissions: Record<string, string> = {
   rosters: "rosters.read", shifts: "shifts.read", leaves: "leaves.read", payroll: "payroll.read",
   billing: "invoices.read", payments: "payments.read", incidents: "incidents.read",
   announcements: "announcements.read", messages: "messages.read", notifications: "notifications.read",
-  reports: "reports.read", users: "users.read", settings: "settings.read", documents: "files.read",
+  reports: "reports.read", users: "users.read", roles: "roles.read", permissions: "permissions.read", documents: "files.read",
 };
 
 async function countFor(section: string) {
@@ -87,9 +88,10 @@ async function countFor(section: string) {
     case "announcements": return prisma.announcement.count();
     case "messages": return prisma.message.count();
     case "notifications": return prisma.notification.count();
-    case "users": return prisma.user.count();
+    case "users": return prisma.user.count({ where: { deletedAt: null } });
+    case "roles": return prisma.role.count({ where: { deletedAt: null } });
+    case "permissions": return prisma.permission.count({ where: { status: "ACTIVE" } });
     case "documents": return prisma.fileUpload.count({ where: { deletedAt: null } });
-    case "settings": return prisma.appSetting.count();
     case "reports": return prisma.auditLog.count();
     default: return 0;
   }
@@ -124,7 +126,55 @@ async function AdminSectionContent({
       available.locations ? prisma.clientLocation.findMany({ where: { deletedAt: null }, orderBy: [{ client: { companyName: "asc" } }, { name: "asc" }], include: { client: { select: { id: true, companyName: true } }, _count: { select: { assignments: { where: { status: "ACTIVE", deletedAt: null } } } } } }) : [],
       available.contracts ? prisma.contract.findMany({ where: { deletedAt: null }, orderBy: { endDate: "asc" }, include: { client: { select: { id: true, companyName: true } }, location: { select: { name: true } } } }) : [],
     ]);
-    return <AdminClientWorkspace section={section} clients={clients} locations={locations} contracts={contracts} available={available} canCreateClient={hasPermission(permissionSet, "clients.create")} canUpdateClient={hasPermission(permissionSet, "clients.update")} canUpdateContract={hasPermission(permissionSet, "contracts.update")} />;
+    return <AdminClientWorkspace section={section} clients={clients} locations={locations} contracts={contracts} available={available} canCreateClient={hasPermission(permissionSet, "clients.create")} canUpdateClient={hasPermission(permissionSet, "clients.update")} canCreateLocation={hasPermission(permissionSet, "locations.create")} canUpdateLocation={hasPermission(permissionSet, "locations.update")} canDeleteLocation={hasPermission(permissionSet, "locations.delete")} canCreateContract={hasPermission(permissionSet, "contracts.create")} canUpdateContract={hasPermission(permissionSet, "contracts.update")} canDeleteContract={hasPermission(permissionSet, "contracts.delete")} />;
+  }
+
+  if (["assignments", "shifts", "rosters", "attendance", "leaves"].includes(section)) {
+    return <AdminWorkforce
+      section={section}
+      title={page.title}
+      description={page.description}
+      canCreate={hasPermission(permissionSet, `${section}.create`)}
+      canUpdate={hasPermission(permissionSet, `${section}.update`)}
+      canApprove={hasPermission(permissionSet, section === "leaves" ? "leaves.approve" : "attendance-corrections.approve")}
+    />;
+  }
+
+  if (["incidents", "announcements", "messages", "notifications"].includes(section)) {
+    if (section === "incidents") {
+      const [incidents, complaints] = await Promise.all([
+        prisma.incident.findMany({ where: { deletedAt: null }, orderBy: { occurredAt: "desc" }, take: 100, include: { client: { select: { companyName: true } }, location: { select: { name: true } } } }),
+        prisma.complaint.findMany({ orderBy: { receivedAt: "desc" }, take: 100, include: { client: { select: { companyName: true } } } }),
+      ]);
+      return <AdminEngagementWorkspace section={section} records={incidents} complaints={complaints} canCreate={{ incidents: hasPermission(permissionSet, "incidents.create"), complaints: hasPermission(permissionSet, "complaints.create") }} />;
+    }
+    if (section === "announcements") {
+      const records = await prisma.announcement.findMany({ where: { deletedAt: null }, orderBy: { publishedAt: "desc" }, take: 100 });
+      return <AdminEngagementWorkspace section={section} records={records} canCreate={{ announcements: hasPermission(permissionSet, "announcements.create") }} />;
+    }
+    if (section === "messages") {
+      const records = await prisma.message.findMany({ orderBy: { sentAt: "desc" }, take: 100, include: { sender: { select: { name: true } }, recipient: { select: { name: true } }, recipientEmployee: { select: { fullName: true } }, client: { select: { companyName: true } }, location: { select: { name: true } } } });
+      return <AdminEngagementWorkspace section={section} records={records} canCreate={{ messages: hasPermission(permissionSet, "messages.create") }} />;
+    }
+    const records = await prisma.notification.findMany({ orderBy: { createdAt: "desc" }, take: 100, include: { user: { select: { name: true } }, employee: { select: { fullName: true } } } });
+    return <AdminEngagementWorkspace section={section} records={records} canCreate={{ notifications: hasPermission(permissionSet, "notifications.create") }} />;
+  }
+
+  if (section === "users") {
+    const records = await prisma.user.findMany({ where: { deletedAt: null }, orderBy: { createdAt: "desc" }, include: { userRoles: { include: { role: { select: { id: true, name: true, status: true } } } } } });
+    const roles = await prisma.role.findMany({ where: { status: "ACTIVE", deletedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true } });
+    return <AdminAccessWorkspace kind="users" records={records} roles={roles} canCreate={hasPermission(permissionSet, "users.create")} />;
+  }
+  if (section === "roles") {
+    const [records, permissionOptions] = await Promise.all([
+      prisma.role.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" }, include: { _count: { select: { userRoles: true } }, permissions: { include: { permission: { select: { id: true, key: true, module: true, action: true, status: true } } } } } }),
+      prisma.permission.findMany({ where: { status: "ACTIVE" }, orderBy: [{ module: "asc" }, { action: "asc" }], select: { id: true, key: true, module: true, action: true, description: true } }),
+    ]);
+    return <AdminAccessWorkspace kind="roles" records={records} permissionOptions={permissionOptions} canCreate={hasPermission(permissionSet, "roles.create")} canUpdate={hasPermission(permissionSet, "roles.update")} canDelete={hasPermission(permissionSet, "roles.delete")} />;
+  }
+  if (section === "permissions") {
+    const records = await prisma.permission.findMany({ orderBy: [{ module: "asc" }, { action: "asc" }], include: { _count: { select: { roles: true } } } });
+    return <AdminAccessWorkspace kind="permissions" records={records} canCreate={hasPermission(permissionSet, "permissions.create")} canUpdate={hasPermission(permissionSet, "permissions.update")} canDelete={hasPermission(permissionSet, "permissions.delete")} />;
   }
 
   return (
@@ -134,9 +184,6 @@ async function AdminSectionContent({
         Dashboard
       </Link>
       <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div className="flex size-11 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
-          <Database className="size-5" />
-        </div>
         <h1 className="mt-4 text-2xl font-semibold text-slate-950">{page.title}</h1>
         <p className="mt-2 max-w-2xl text-sm text-slate-600">{page.description}</p>
         <div className="mt-6 rounded-lg border border-slate-200 bg-slate-50 p-4">

@@ -20,7 +20,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatCurrency, formatNumber } from "@/lib/dates";
 
-const PALETTE = ["#1c64f2", "#0f9d58", "#f59e0b", "#ef4444", "#8b5cf6", "#06b6d4"];
+const PALETTE = ["var(--brand)", "#0f9d58", "#f59e0b", "#ef4444", "#8b5cf6", "#06b6d4"];
 
 export function ChartCard({
   title,
@@ -49,7 +49,9 @@ export function ChartCard({
 const tooltipStyle = {
   contentStyle: {
     borderRadius: 8,
-    border: "1px solid #e2e8f0",
+    border: "1px solid var(--chart-border)",
+    backgroundColor: "var(--chart-surface)",
+    color: "var(--foreground)",
     fontSize: 12,
     boxShadow: "0 10px 30px rgba(15, 23, 42, 0.08)",
   },
@@ -65,11 +67,11 @@ export function RecruitmentChart({
       <div className="h-64">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} margin={{ top: 4, right: 8, bottom: 0, left: -18 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-            <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#64748b" }} axisLine={false} tickLine={false} />
-            <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#64748b" }} axisLine={false} tickLine={false} />
-            <Tooltip {...tooltipStyle} cursor={{ fill: "#f1f5f9" }} />
-            <Bar dataKey="value" name="Applications" fill="#1c64f2" radius={[6, 6, 0, 0]} maxBarSize={42} />
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
+            <XAxis dataKey="label" tick={{ fontSize: 11, fill: "var(--chart-axis)" }} axisLine={false} tickLine={false} />
+            <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "var(--chart-axis)" }} axisLine={false} tickLine={false} />
+            <Tooltip {...tooltipStyle} cursor={{ fill: "var(--chart-cursor)" }} />
+            <Bar dataKey="value" name="Applications" fill="var(--brand)" radius={[6, 6, 0, 0]} maxBarSize={42} />
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -87,9 +89,9 @@ export function AttendanceChart({
       <div className="h-64">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={data} margin={{ top: 4, right: 8, bottom: 0, left: -18 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-            <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#64748b" }} axisLine={false} tickLine={false} interval="preserveStartEnd" />
-            <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#64748b" }} axisLine={false} tickLine={false} />
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
+            <XAxis dataKey="label" tick={{ fontSize: 11, fill: "var(--chart-axis)" }} axisLine={false} tickLine={false} interval="preserveStartEnd" />
+            <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "var(--chart-axis)" }} axisLine={false} tickLine={false} />
             <Tooltip {...tooltipStyle} />
             <Legend wrapperStyle={{ fontSize: 12 }} />
             <Line type="monotone" dataKey="present" name="Present" stroke="#0f9d58" strokeWidth={2} dot={false} />
@@ -112,18 +114,18 @@ export function DeploymentChart({
       <div className="h-64">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} layout="vertical" margin={{ top: 4, right: 16, bottom: 0, left: 12 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
-            <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11, fill: "#64748b" }} axisLine={false} tickLine={false} />
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" horizontal={false} />
+            <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11, fill: "var(--chart-axis)" }} axisLine={false} tickLine={false} />
             <YAxis
               type="category"
               dataKey="label"
               width={120}
-              tick={{ fontSize: 11, fill: "#64748b" }}
+              tick={{ fontSize: 11, fill: "var(--chart-axis)" }}
               axisLine={false}
               tickLine={false}
             />
-            <Tooltip {...tooltipStyle} cursor={{ fill: "#f1f5f9" }} />
-            <Bar dataKey="value" name="Guards" fill="#1c64f2" radius={[0, 6, 6, 0]} maxBarSize={22} />
+            <Tooltip {...tooltipStyle} cursor={{ fill: "var(--chart-cursor)" }} />
+            <Bar dataKey="value" name="Guards" fill="var(--brand)" radius={[0, 6, 6, 0]} maxBarSize={22} />
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -175,18 +177,18 @@ export function RevenueChart({
           <AreaChart data={data} margin={{ top: 4, right: 8, bottom: 0, left: 4 }}>
             <defs>
               <linearGradient id="invoicedFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#1c64f2" stopOpacity={0.28} />
-                <stop offset="95%" stopColor="#1c64f2" stopOpacity={0.02} />
+                <stop offset="5%" stopColor="var(--brand)" stopOpacity={0.28} />
+                <stop offset="95%" stopColor="var(--brand)" stopOpacity={0.02} />
               </linearGradient>
               <linearGradient id="collectedFill" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="5%" stopColor="#0f9d58" stopOpacity={0.28} />
                 <stop offset="95%" stopColor="#0f9d58" stopOpacity={0.02} />
               </linearGradient>
             </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-            <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#64748b" }} axisLine={false} tickLine={false} />
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
+            <XAxis dataKey="label" tick={{ fontSize: 11, fill: "var(--chart-axis)" }} axisLine={false} tickLine={false} />
             <YAxis
-              tick={{ fontSize: 11, fill: "#64748b" }}
+              tick={{ fontSize: 11, fill: "var(--chart-axis)" }}
               axisLine={false}
               tickLine={false}
               tickFormatter={(value: number) => formatCurrency(value).replace(".00", "")}
@@ -204,7 +206,7 @@ export function RevenueChart({
               type="monotone"
               dataKey="invoiced"
               name="Invoiced"
-              stroke="#1c64f2"
+              stroke="var(--brand)"
               strokeWidth={2}
               fill="url(#invoicedFill)"
             />
@@ -231,9 +233,9 @@ export function MiniSparkline({ data }: { data: { label: string; value: number }
           <Area
             type="monotone"
             dataKey="value"
-            stroke="#1c64f2"
+            stroke="var(--brand)"
             strokeWidth={2}
-            fill="#1c64f2"
+            fill="var(--brand)"
             fillOpacity={0.12}
           />
         </AreaChart>

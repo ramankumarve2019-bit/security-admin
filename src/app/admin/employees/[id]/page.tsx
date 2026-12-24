@@ -79,7 +79,7 @@ async function EmployeeDetailContent({ params }: { params: Promise<{ id: string 
         {employee.assignments.length === 0 ? (
           <p className="mt-3 text-sm text-slate-500">No assignment history.</p>
         ) : (
-          <div className="mt-4 divide-y divide-slate-100">
+          <div className="mt-4 divide-y divide-slate-200">
             {employee.assignments.map((assignment) => (
               <div key={assignment.id} className="flex flex-col gap-1 py-3 sm:flex-row sm:justify-between">
                 <div>
@@ -98,7 +98,7 @@ async function EmployeeDetailContent({ params }: { params: Promise<{ id: string 
         {employee.documents.length === 0 ? (
           <p className="mt-3 text-sm text-slate-500">No documents uploaded.</p>
         ) : (
-          <div className="mt-3 divide-y divide-slate-100">
+          <div className="mt-3 divide-y divide-slate-200">
             {employee.documents.map((document) => (
               <div key={document.id} className="flex items-center justify-between gap-3 py-3 text-sm">
                 <div className="min-w-0">

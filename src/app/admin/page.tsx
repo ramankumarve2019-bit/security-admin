@@ -226,7 +226,7 @@ async function DashboardContent() {
             </Button>
           </CardHeader>
           <CardContent className="p-0">
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-slate-200">
               {recentApplications.length === 0 ? (
                 <p className="px-5 py-8 text-center text-sm text-slate-500">
                   No applications received yet.
@@ -266,7 +266,7 @@ async function DashboardContent() {
             ) : (
               recentActivity.map((activity) => (
                 <div key={activity.id} className="flex gap-3">
-                  <span className="mt-1.5 size-2 shrink-0 rounded-full bg-[#1c64f2]" />
+                  <span className="mt-1.5 size-2 shrink-0 rounded-full bg-[var(--brand)]" />
                   <div className="min-w-0">
                     <p className="truncate text-sm text-slate-800">
                       {activity.summary ?? activity.action.replace(/_/g, " ").toLowerCase()}
@@ -294,7 +294,7 @@ async function DashboardContent() {
             </Button>
           </CardHeader>
           <CardContent className="p-0">
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-slate-200">
               {expiringContracts.length === 0 ? (
                 <p className="px-5 py-8 text-center text-sm text-slate-500">
                   No contracts are expiring soon.

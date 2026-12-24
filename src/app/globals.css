@@ -1,8 +1,80 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f8fafc;
+  --foreground: #0f172a;
+
+  /* Brand accent, overridden by the accent preference. */
+  --brand: #1c64f2;
+  --brand-strong: #1a56d2;
+
+  /* Table rhythm, overridden by the density preference. */
+  --table-cell-y: 0.75rem;
+
+  /* Chart palette. */
+  --chart-grid: #e2e8f0;
+  --chart-axis: #64748b;
+  --chart-cursor: #f1f5f9;
+  --chart-surface: #ffffff;
+  --chart-border: #e2e8f0;
+}
+
+.dark {
+  --background: #0b1120;
+  --foreground: #e2e8f0;
+
+  --chart-grid: #1e293b;
+  --chart-axis: #94a3b8;
+  --chart-cursor: #1e293b;
+  --chart-surface: #111827;
+  --chart-border: #1e293b;
+
+  /*
+   * The slate scale is re-mapped so that light surfaces become dark surfaces
+   * and dark text becomes light text. Every utility (hover, focus, divide,
+   * ...) resolves through these variables, so the whole console flips at once.
+   */
+  --color-slate-50: #0f172a;
+  --color-slate-100: #0b1120;
+  --color-slate-200: #1e293b;
+  --color-slate-300: #334155;
+  --color-slate-400: #8296ab;
+  --color-slate-500: #a3b1c2;
+  --color-slate-600: #cbd5e1;
+  --color-slate-700: #e2e8f0;
+  --color-slate-800: #f1f5f9;
+  --color-slate-900: #f8fafc;
+  --color-slate-950: #ffffff;
+}
+
+[data-accent="violet"] {
+  --brand: #7c3aed;
+  --brand-strong: #6d28d9;
+}
+
+[data-accent="emerald"] {
+  --brand: #059669;
+  --brand-strong: #047857;
+}
+
+[data-accent="amber"] {
+  --brand: #d97706;
+  --brand-strong: #b45309;
+}
+
+[data-density="compact"] {
+  --table-cell-y: 0.375rem;
+}
+
+[data-motion="reduced"] *,
+[data-motion="reduced"] *::before,
+[data-motion="reduced"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
 }
 
 @theme inline {
@@ -12,15 +84,26 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/*
+ * `bg-white` is used for every surface, but `text-white` stays on coloured
+ * buttons and avatars. The surface therefore needs its own dark value.
+ */
+.dark .bg-white {
+  background-color: #111827;
+}
+
+.dark .bg-white\/95 {
+  background-color: rgb(17 24 39 / 0.95);
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+}
+
+@media (min-width: 1024px) {
+  html[data-sidebar-collapsed="true"] .admin-main {
+    padding-left: 5rem;
+  }
 }

@@ -55,12 +55,13 @@ export async function seedRbac(prisma: PrismaClient) {
     const roleId = roleIds.get(roleName);
     if (!roleId) continue;
 
+    // Seed the built-in defaults once. Preserve administrator-edited role
+    // permissions on later seed runs so manual access changes remain durable.
+    if (await prisma.rolePermission.count({ where: { roleId } }) > 0) continue;
+
     const wantedPermissionIds = keys
       .map((key) => permissionIds.get(key))
       .filter((id): id is string => id !== undefined);
-    await prisma.rolePermission.deleteMany({
-      where: { roleId, permissionId: { notIn: wantedPermissionIds } },
-    });
     await prisma.rolePermission.createMany({
       data: wantedPermissionIds.map((permissionId) => ({ roleId, permissionId })),
       skipDuplicates: true,

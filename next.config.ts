@@ -13,6 +13,9 @@ const nextConfig: NextConfig = {
   },
   cacheComponents: true,
   partialPrefetching: true,
+  // Hides the Next.js development indicator (the logo badge in the bottom
+  // corner). Compile errors and runtime errors are still reported.
+  devIndicators: false,
 };
 
 export default nextConfig;
