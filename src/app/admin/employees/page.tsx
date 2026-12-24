@@ -15,14 +15,15 @@ import { Skeleton } from "@/components/ui/skeleton";
 async function EmployeesPageContent({
   searchParams,
 }: {
-  searchParams: Promise<{ search?: string; status?: string; page?: string }>;
+  searchParams: Promise<{ search?: string; status?: string; page?: string; pageSize?: string }>;
 }) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session?.user) redirect("/login");
   if (!hasPermission(await getUserPermissionSet(session.user.id), "employees.read")) notFound();
   const params = await searchParams;
   const page = Math.max(1, Number(params.page ?? 1) || 1);
-  const pageSize = 20;
+  const requestedPageSize = Number(params.pageSize ?? 10);
+  const pageSize = [10, 20, 50].includes(requestedPageSize) ? requestedPageSize : 10;
   const search = params.search?.trim();
   const status = ["ACTIVE", "INACTIVE", "SUSPENDED", "RESIGNED", "TERMINATED", "RETIRED"].includes(params.status ?? "")
     ? (params.status as "ACTIVE" | "INACTIVE" | "SUSPENDED" | "RESIGNED" | "TERMINATED" | "RETIRED")
@@ -43,16 +44,29 @@ async function EmployeesPageContent({
       : {}),
   };
 
-  const [total, employees] = await Promise.all([
-    prisma.employee.count({ where }),
-    prisma.employee.findMany({
-      where,
-      orderBy: { createdAt: "desc" },
-      skip: (page - 1) * pageSize,
-      take: pageSize,
-    }),
-  ]);
+  const total = await prisma.employee.count({ where });
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const employees = await prisma.employee.findMany({
+    where,
+    orderBy: { createdAt: "desc" },
+    skip: (currentPage - 1) * pageSize,
+    take: pageSize,
+  });
+  const firstRecord = total === 0 ? 0 : (currentPage - 1) * pageSize + 1;
+  const lastRecord = Math.min(currentPage * pageSize, total);
+  const pageHref = (nextPage: number) => {
+    const query = new URLSearchParams();
+    query.set("page", String(nextPage));
+    query.set("pageSize", String(pageSize));
+    if (search) query.set("search", search);
+    if (status) query.set("status", status);
+    return `/admin/employees?${query.toString()}`;
+  };
+  const visiblePages = Array.from(
+    { length: Math.min(5, totalPages) },
+    (_, index) => Math.max(1, Math.min(currentPage - 2, totalPages - 4)) + index,
+  );
 
   return (
     <div>
@@ -88,6 +102,15 @@ async function EmployeesPageContent({
           <option value="TERMINATED">Terminated</option>
           <option value="RETIRED">Retired</option>
         </select>
+        <label className="flex items-center gap-2 text-sm text-slate-600">
+          Rows
+          <select name="pageSize" defaultValue={String(pageSize)} className="h-10 rounded-lg border border-slate-300 px-3 text-sm" aria-label="Rows per page">
+            <option value="10">10</option>
+            <option value="20">20</option>
+            <option value="50">50</option>
+          </select>
+          per page
+        </label>
         <Button type="submit" variant="outline" size="sm">Apply</Button>
       </form>
 
@@ -112,7 +135,7 @@ async function EmployeesPageContent({
                 employees.map((employee) => (
                   <tr key={employee.id} className="hover:bg-slate-50">
                     <td className="px-4 py-3">
-                      <Link href={`/admin/employees/${employee.id}`} className="font-medium text-slate-900 hover:text-blue-700">
+                      <Link href={`/admin/employees/${employee.id}`} className="font-medium text-blue-400 hover:text-blue-700">
                         {employee.fullName}
                       </Link>
                       <p className="mt-0.5 text-xs text-slate-500">{employee.employeeCode}</p>
@@ -127,15 +150,16 @@ async function EmployeesPageContent({
             </tbody>
           </table>
         </div>
-        {totalPages > 1 && (
-          <div className="flex items-center justify-between border-t border-slate-200 px-4 py-3 text-sm">
-            <span className="text-slate-500">Page {page} of {totalPages}</span>
-            <div className="flex gap-2">
-              {page > 1 && <Button asChild variant="outline" size="sm"><Link href={`/admin/employees?page=${page - 1}${search ? `&search=${encodeURIComponent(search)}` : ""}`}>Previous</Link></Button>}
-              {page < totalPages && <Button asChild variant="outline" size="sm"><Link href={`/admin/employees?page=${page + 1}${search ? `&search=${encodeURIComponent(search)}` : ""}`}>Next</Link></Button>}
-            </div>
+        <nav aria-label="Employee list pages" className="flex flex-col items-center justify-between gap-3 border-t border-slate-200 px-4 py-3 sm:flex-row">
+          <span className="text-xs text-slate-500">Showing {firstRecord}–{lastRecord} of {total} employees · Page {currentPage} of {totalPages}</span>
+          <div className="flex items-center gap-1">
+            {currentPage > 1 ? <Button asChild variant="outline" size="sm"><Link href={pageHref(currentPage - 1)}>Previous</Link></Button> : <Button variant="outline" size="sm" disabled>Previous</Button>}
+            {visiblePages.map((number) => number === currentPage
+              ? <Button key={number} size="sm" aria-current="page">{number}</Button>
+              : <Button key={number} asChild variant="outline" size="sm"><Link href={pageHref(number)}>{number}</Link></Button>)}
+            {currentPage < totalPages ? <Button asChild variant="outline" size="sm"><Link href={pageHref(currentPage + 1)}>Next</Link></Button> : <Button variant="outline" size="sm" disabled>Next</Button>}
           </div>
-        )}
+        </nav>
       </div>
     </div>
   );
@@ -158,7 +182,7 @@ function EmployeesPageFallback() {
 }
 
 export default function EmployeesPage(props: {
-  searchParams: Promise<{ search?: string; status?: string; page?: string }>;
+  searchParams: Promise<{ search?: string; status?: string; page?: string; pageSize?: string }>;
 }) {
   return <Suspense fallback={<EmployeesPageFallback />}><EmployeesPageContent searchParams={props.searchParams} /></Suspense>;
 }

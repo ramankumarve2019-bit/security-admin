@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { StatusBadge } from "@/components/status-badge";
+import { PaginationControls, usePaginatedItems } from "@/components/pagination";
 
 type Client = { id: string; companyName: string; status: string };
 type Location = { id: string; clientId: string; name: string; code: string; address: string; city: string | null; state: string | null; pinCode?: string | null; requiredGuards: number; geofenceRadiusMeters?: number; siteInstructions?: string | null; contactPersonName?: string | null; contactNumber?: string | null; status: string; client: { id: string; companyName: string }; _count: { assignments: number } };
@@ -15,12 +16,13 @@ type Contract = { id: string; contractNumber: string; clientId: string; location
 
 export function AdminLocationContractManagement({ section, clients, locations, contracts, permissions }: { section: "locations" | "contracts"; clients: Client[]; locations: Location[]; contracts: Contract[]; permissions: Record<string, boolean> }) {
   const [createOpen, setCreateOpen] = useState(false);
-  const title = section === "locations" ? "Locations" : "Contracts";
+  const paginatedLocations = usePaginatedItems(locations);
+  const paginatedContracts = usePaginatedItems(contracts);
   const canCreate = section === "locations" ? permissions.locationCreate : permissions.contractCreate;
   return <>
     {canCreate && <div className="mb-4 flex justify-end"><Button onClick={() => setCreateOpen(true)}><Plus />Add {section === "locations" ? "location" : "contract"}</Button></div>}
-    {section === "locations" && <div className="grid gap-4 xl:grid-cols-2">{locations.map(location => <LocationCard key={location.id} location={location} clients={clients} canUpdate={permissions.locationUpdate} canDelete={permissions.locationDelete} />)}{!locations.length && <Empty>No client locations have been added yet.</Empty>}</div>}
-    {section === "contracts" && <div className="grid gap-4 xl:grid-cols-2">{contracts.map(contract => <ContractCard key={contract.id} contract={contract} clients={clients} locations={locations} canUpdate={permissions.contractUpdate} canDelete={permissions.contractDelete} />)}{!contracts.length && <Empty>No contracts have been added yet.</Empty>}</div>}
+    {section === "locations" && <><div className="grid gap-4 xl:grid-cols-2">{paginatedLocations.items.map(location => <LocationCard key={location.id} location={location} clients={clients} canUpdate={permissions.locationUpdate} canDelete={permissions.locationDelete} />)}{!locations.length && <Empty>No client locations have been added yet.</Empty>}</div><PaginationControls page={paginatedLocations.page} pageCount={paginatedLocations.pageCount} total={paginatedLocations.total} onPageChange={paginatedLocations.setPage} /></>}
+    {section === "contracts" && <><div className="grid gap-4 xl:grid-cols-2">{paginatedContracts.items.map(contract => <ContractCard key={contract.id} contract={contract} clients={clients} locations={locations} canUpdate={permissions.contractUpdate} canDelete={permissions.contractDelete} />)}{!contracts.length && <Empty>No contracts have been added yet.</Empty>}</div><PaginationControls page={paginatedContracts.page} pageCount={paginatedContracts.pageCount} total={paginatedContracts.total} onPageChange={paginatedContracts.setPage} /></>}
     <Dialog open={createOpen} onOpenChange={setCreateOpen}><DialogContent className="max-w-2xl"><DialogHeader><DialogTitle>Add {section === "locations" ? "location" : "contract"}</DialogTitle><DialogDescription>Enter the details and save this {section === "locations" ? "service location" : "contract"}.</DialogDescription></DialogHeader>{section === "locations" ? <LocationForm clients={clients} onSaved={() => setCreateOpen(false)} /> : <ContractForm clients={clients} locations={locations} onSaved={() => setCreateOpen(false)} />}</DialogContent></Dialog>
   </>;
 }

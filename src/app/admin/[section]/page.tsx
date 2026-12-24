@@ -12,6 +12,8 @@ import { AdminClientWorkspace } from "@/components/admin-client-workspace";
 import { AdminWorkforce } from "@/components/admin-workforce";
 import { AdminEngagementWorkspace } from "@/components/admin-engagement-workspace";
 import { AdminAccessWorkspace } from "@/components/admin-access-workspace";
+import { AdminFinanceWorkspace } from "@/components/admin-finance-workspace";
+import { AdminReportsWorkspace, type ReportOption } from "@/components/admin-reports-workspace";
 
 const sections: Record<string, { title: string; description: string }> = {
   recruitment: {
@@ -99,8 +101,10 @@ async function countFor(section: string) {
 
 async function AdminSectionContent({
   params,
+  searchParams,
 }: {
   params: Promise<{ section: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { section } = await params;
   const page = sections[section];
@@ -109,6 +113,32 @@ async function AdminSectionContent({
   if (!session?.user) redirect("/login");
   const permissionSet = await getUserPermissionSet(session.user.id);
   if (!hasPermission(permissionSet, permissions[section] ?? "employees.read")) notFound();
+  if (section === "reports") {
+    const catalog: (ReportOption & { permission: string })[] = [
+      { type: "employees", title: "Employee directory", description: "Personnel IDs, roles, contact information, status, and joining dates.", permission: "employees.read", supportsDates: true, supportsClient: false, supportsLocation: false },
+      { type: "recruitment", title: "Recruitment", description: "Applicant contact details, applied roles, source, status, and submission dates.", permission: "applications.read", supportsDates: true, supportsClient: false, supportsLocation: false },
+      { type: "clients", title: "Clients", description: "Client companies, categories, contacts, and account status.", permission: "clients.read", supportsDates: false, supportsClient: false, supportsLocation: false },
+      { type: "deployment", title: "Deployment assignments", description: "Personnel deployment by client, location, designation, shift, and period.", permission: "assignments.read", supportsDates: true, supportsClient: true, supportsLocation: true },
+      { type: "attendance", title: "Attendance", description: "Attendance status, check-in/out times, worked minutes, and overtime.", permission: "attendance.read", supportsDates: true, supportsClient: true, supportsLocation: true },
+      { type: "leaves", title: "Leave requests", description: "Leave type, dates, duration, emergency flag, status, and reason.", permission: "leaves.read", supportsDates: true, supportsClient: false, supportsLocation: false },
+      { type: "payroll", title: "Payroll", description: "Payroll periods, earnings, deductions, net pay, and processing status.", permission: "payroll.read", supportsDates: true, supportsClient: false, supportsLocation: false },
+      { type: "billing", title: "Client billing", description: "Invoices, issue and due dates, tax, paid amount, and status.", permission: "invoices.read", supportsDates: true, supportsClient: true, supportsLocation: false },
+      { type: "payments", title: "Payments", description: "Receipts, client and invoice, payment date, amount, method, and status.", permission: "payments.read", supportsDates: true, supportsClient: true, supportsLocation: false },
+      { type: "incidents", title: "Incidents", description: "Incident references, client and location, severity, status, and occurrence date.", permission: "incidents.read", supportsDates: true, supportsClient: true, supportsLocation: true },
+    ];
+    const canExport = hasPermission(permissionSet, "reports.export");
+    const reports = canExport ? catalog.filter(report => hasPermission(permissionSet, report.permission)).map(report => ({ type: report.type, title: report.title, description: report.description, supportsDates: report.supportsDates, supportsClient: report.supportsClient, supportsLocation: report.supportsLocation })) : [];
+    const canFilterByClient = reports.some(report => report.supportsClient) && hasPermission(permissionSet, "clients.read");
+    const canFilterByLocation = reports.some(report => report.supportsLocation) && hasPermission(permissionSet, "locations.read");
+    const [clients, locations] = await Promise.all([
+      canFilterByClient ? prisma.client.findMany({ where: { deletedAt: null }, orderBy: { companyName: "asc" }, select: { id: true, companyName: true } }) : [],
+      canFilterByLocation ? prisma.clientLocation.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true, clientId: true } }) : [],
+    ]);
+    return <AdminReportsWorkspace reports={reports} clients={clients} locations={locations} />;
+  }
+  if (section === "payroll" || section === "billing" || section === "payments") {
+    return <AdminFinanceWorkspace section={section} searchParams={await searchParams} />;
+  }
   const total = await countFor(section);
 
   if (section === "recruitment") {
@@ -214,12 +244,14 @@ function AdminSectionFallback() {
 
 export default function AdminSectionPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ section: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   return (
     <Suspense fallback={<AdminSectionFallback />}>
-      <AdminSectionContent params={params} />
+      <AdminSectionContent params={params} searchParams={searchParams} />
     </Suspense>
   );
 }

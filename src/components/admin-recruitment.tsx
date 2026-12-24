@@ -8,6 +8,7 @@ import { StatusBadge } from "@/components/status-badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { PaginationControls, usePaginatedItems } from "@/components/pagination";
 
 type Application = {
   id: string; applicationNumber: string; fullName: string; mobileNumber: string;
@@ -38,6 +39,7 @@ export function AdminRecruitment() {
     return (status === "ALL" || application.status === status) && (!term || [application.fullName, application.applicationNumber, application.mobileNumber, application.email, application.appliedDesignation, application.city].some((value) => value?.toLowerCase().includes(term)));
   }), [data, query, status]);
   const total = Object.values(data?.counts ?? {}).reduce((sum, count) => sum + count, 0);
+  const paginatedApplications = usePaginatedItems(visible);
   const active = stages.filter((stage) => !["REJECTED", "JOINED"].includes(stage));
   const progressMax = Math.max(1, ...active.map((stage) => data?.counts[stage] ?? 0));
 
@@ -56,9 +58,10 @@ export function AdminRecruitment() {
         <Card><CardHeader><CardTitle>Applications</CardTitle><CardDescription>{visible.length} of {total} applications</CardDescription></CardHeader><CardContent>
           <div className="mb-4 flex flex-col gap-3 sm:flex-row"><div className="relative flex-1"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" /><Input className="pl-9" placeholder="Search name, number, phone, role…" value={query} onChange={(event) => setQuery(event.target.value)} /></div><select aria-label="Filter applications by status" className="h-10 rounded-md border border-slate-200 bg-white px-3 text-sm" value={status} onChange={(event) => setStatus(event.target.value)}><option value="ALL">All statuses</option>{stages.map((stage) => <option key={stage} value={stage}>{stage.replaceAll("_", " ")}</option>)}</select></div>
           <Table><TableHeader><TableRow><TableHead>Applicant</TableHead><TableHead>Position</TableHead><TableHead>Submitted</TableHead><TableHead>Status</TableHead></TableRow></TableHeader><TableBody>
-            {visible.map((application) => <TableRow key={application.id}><TableCell><Link className="font-medium text-blue-700 hover:underline" href={`/admin/recruitment/${application.id}`}>{application.fullName}</Link><div className="mt-1 text-xs text-slate-500">{application.applicationNumber} · {application.mobileNumber}</div></TableCell><TableCell>{application.appliedDesignation}<div className="mt-1 text-xs text-slate-500">{[application.city, application.state].filter(Boolean).join(", ") || "Location not provided"}</div></TableCell><TableCell className="whitespace-nowrap">{dateFormat.format(new Date(application.submittedAt))}</TableCell><TableCell><StatusBadge status={application.status} /></TableCell></TableRow>)}
+            {paginatedApplications.items.map((application) => <TableRow key={application.id}><TableCell><Link className="font-medium text-blue-700 hover:underline" href={`/admin/recruitment/${application.id}`}>{application.fullName}</Link><div className="mt-1 text-xs text-slate-500">{application.applicationNumber} · {application.mobileNumber}</div></TableCell><TableCell>{application.appliedDesignation}<div className="mt-1 text-xs text-slate-500">{[application.city, application.state].filter(Boolean).join(", ") || "Location not provided"}</div></TableCell><TableCell className="whitespace-nowrap">{dateFormat.format(new Date(application.submittedAt))}</TableCell><TableCell><StatusBadge status={application.status} /></TableCell></TableRow>)}
             {!visible.length && <TableRow><TableCell colSpan={4} className="py-10 text-center text-slate-500">No applications match this search.</TableCell></TableRow>}
           </TableBody></Table>
+          <PaginationControls page={paginatedApplications.page} pageCount={paginatedApplications.pageCount} total={paginatedApplications.total} onPageChange={paginatedApplications.setPage} />
         </CardContent></Card>
         <div className="space-y-6">
           <Card><CardHeader><CardTitle>Recruitment progress</CardTitle><CardDescription>Applications across each stage</CardDescription></CardHeader><CardContent className="space-y-4">{active.map((stage) => { const count = data.counts[stage] ?? 0; return <div key={stage}><div className="mb-1.5 flex justify-between gap-3 text-xs"><span className="text-slate-600">{stage.replaceAll("_", " ")}</span><span className="font-semibold text-slate-900">{count}</span></div><div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-blue-600" style={{ width: `${count ? Math.max(4, count / progressMax * 100) : 0}%` }} /></div></div>; })}<div className="flex justify-between border-t border-slate-200 pt-3 text-xs"><span className="text-slate-500">Rejected</span><StatusBadge status="REJECTED" label={String(data.counts.REJECTED ?? 0)} /></div></CardContent></Card>
